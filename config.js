@@ -244,4 +244,4 @@ config.fodder_config = config.convertDefaultData(default_fodder_config, CONFIG_S
 config.ai_type = config.fodder_config.ai_type
 config.kimi_api_key = config.fodder_config.kimi_api_key
 config.chatglm_api_key = config.fodder_config.chatglm_api_key
-config.code_version = 'v1.3.7.4'
+config.code_version = 'v1.4.0'
