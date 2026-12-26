@@ -13,6 +13,8 @@ const loadJsList = [
   './js/components/configuration/FodderConfig.js',
   './js/components/configuration/VillageConfig.js',
   './js/components/configuration/QuestionAnswer.js',
+  './js/components/configuration/AIServiceConfig.js',
+  './js/components/configuration/AgentConfig.js',
   './js/components/configuration/AccountManage.js',
   './js/components/configuration/MutualHelp.js',
   './js/components/Index.js',
@@ -23,6 +25,9 @@ const loadJsList = [
  */
 const mainJsList = [
   './js/configLabels.js',
+  './js/configSearchIndex.js',
+  './js/components/configSearchTarget.js',
+  './js/components/configuration/ConfigSearch.js',
   './js/routerIndex.js',
   './js/store.js',
   './js/app.js',

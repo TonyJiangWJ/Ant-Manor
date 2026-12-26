@@ -225,7 +225,7 @@ const MutualHelp = {
     this.getAnnouncement()
   },
   template: `
-  <div>
+  <div data-config-anchor="cfg-mutual-help-page">
     <van-cell-group>
       <tip-block>处理过的口令码可以在获取后直接通过支付宝打开。如果是https链接的，需要通过浏览器打开获取到互助码，再去支付宝搜索，否则直接进入支付宝会没有响应。</tip-block>
       <tip-block>每天只能帮他人助力一次，且一个口令72小时内只能被同一个人助力一次，所以如果当前获取的口令无效，请重新获取另一个。</tip-block>
@@ -247,7 +247,7 @@ const MutualHelp = {
       </div>
       <tip-block>打开扭蛋活动，点击送扭蛋的去邀请按钮，然后点击去粘贴给好友，跳转微信后互助码就在剪贴板了，这时复制的是https的链接，需要通过浏览器打开，然后得到真实的互助码，复制后回到当前页面粘贴到下面进行上传即可。后续其他人可以通过这个功能获取到你的互助码，这样就能互相助力了。</tip-block>
       <tip-block>口令有效期只有三天，所以上传完之后，三天内没有更新的会被删除，请不定期更新一下自己的口令码，新上传的将自动覆盖旧口令。</tip-block>
-      <van-field
+      <van-field data-config-anchor="cfg-mutual-help-text"
         v-model="text"
         rows="1"
         autosize

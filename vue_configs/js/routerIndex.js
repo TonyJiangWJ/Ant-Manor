@@ -24,6 +24,8 @@ const router = new VueRouter({
     { path: '/village/share', component: AccountManager, meta: { index: 1 } },
     { path: '/fodder/fodderConfig', component: FodderConfig, meta: { index: 1 } },
     { path: '/mutual/help', component: MutualHelp, meta: { index: 1 }, title: '扭蛋互助' },
+    { path: '/advance/ai', component: AIServiceConfig, meta: { index: 1, title: 'AI 服务配置' } },
+    { path: '/advance/agent', component: AgentConfig, meta: { index: 1, title: 'Agent 配置' } },
     { path: '/QA', component: QuestionAnswer, meta: { index: 1, title: '常见问题' } },
     { path: '/readme', component: Readme, meta: { index: 1, title: '脚本说明README' } },
   ]

@@ -69,9 +69,9 @@
     },
   },
   template: `
-  <div>
+  <div data-config-anchor="cfg-develop-page">
   <van-cell-group>
-    <switch-cell title="是否自动检测更新" v-model="configs.auto_check_update" />
+    <switch-cell data-config-anchor="cfg-develop-auto_check_update" title="是否自动检测更新" v-model="configs.auto_check_update" />
     <switch-cell title="是否显示VConsole" v-model="showVConsole" />
     <switch-cell title="下次打开配置时清空缓存" v-model="configs.clear_webview_cache" />
     <switch-cell title="是否开启websocket监控" v-model="configs.enable_websocket_hijack" />
@@ -81,7 +81,7 @@
       <switch-cell title="是否保存一些开发用的数据" v-model="configs.develop_saving_mode" />
       <switch-cell title="是否保存YOLO训练用的数据" v-model="configs.save_yolo_train_data" />
       <switch-cell title="是否启用可视化辅助工具" v-model="configs.enable_visual_helper" />
-      <div style="padding-left: 10px;" v-if="!configs.save_yolo_train_data">
+      <div data-config-anchor="cfg-develop-yolo-list" style="padding-left: 10px;" v-if="!configs.save_yolo_train_data">
         <tip-block>是否按子项目保存YOLO训练数据</tip-block>
         <switch-cell v-for="yoloSaveItem in configs.yolo_save_list" :title="'是否保存' + yoloSaveItem[1]"
           v-model="configs['yolo_save_' + yoloSaveItem[0]]" />

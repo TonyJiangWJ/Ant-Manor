@@ -784,7 +784,7 @@ Vue.component('number-field', resolve => {
       return {
         innerValue: (() => {
           if (this.isNotEmpty(this.value)) {
-            if (typeof v === 'string') {
+            if (typeof this.value === 'string') {
               this.$emit('change', parseFloat(this.value))
             }
             return parseFloat(this.value)

@@ -1,0 +1,86 @@
+{
+  "taskId": "default",
+  "name": "通用手动目标基础模板",
+  "enabled": true,
+  "taskFamily": "manual_goal",
+  "goal": "等待用户显式输入目标；不自动启动任何业务。",
+  "runtime": {
+    "mode": "hybrid",
+    "maxRounds": 12,
+    "maxNoProgressRounds": 3
+  },
+  "tools": [
+    "state.observe",
+    "action.tap",
+    "action.swipe",
+    "action.back",
+    "action.sleep"
+  ],
+  "observe": {
+    "includeOcr": true,
+    "includeAccessibility": true,
+    "includeVision": false
+  },
+  "perception": {
+    "mode": "local_first",
+    "primary": "local",
+    "fallback": "none"
+  },
+  "stages": [
+    {
+      "id": "manual_goal",
+      "allowedTools": [
+        "state.observe",
+        "action.tap",
+        "action.swipe",
+        "action.back",
+        "action.sleep"
+      ],
+      "expectedPageTypes": [
+        "unknown",
+        "content_page",
+        "task_list",
+        "reward_ready",
+        "popup",
+        "third_party",
+        "all_done"
+      ],
+      "expectedEffects": {
+        "anyOf": [
+          { "type": "pageTypeChanged" },
+          { "type": "completionMatched" }
+        ]
+      }
+    }
+  ],
+  "guardrails": {
+    "maxRounds": 12,
+    "maxRecoveryAttempts": 2,
+    "maxSameActionRepeats": 2,
+    "maxSameCoordinateRepeats": 2,
+    "maxConsecutiveNoTask": 3,
+    "forbidden": ["支付", "转账", "购买", "删除", "密码", "验证码", "授权登录"]
+  },
+  "completion": {
+    "successWhen": ["用户目标已完成且有页面证据"],
+    "failWhen": ["达到最大轮数", "恢复次数超限", "需要敏感操作或用户接管"]
+  },
+  "prompts": {
+    "workflow": [
+      "只处理用户本次明确输入的目标；没有目标不得执行设备动作。",
+      "先观察当前页面，以可见证据选择工具；不猜测按钮或坐标。",
+      "支付、登录验证、隐私、删除等敏感操作必须停止并交由用户手动处理。",
+      "每次动作后重新观察验证效果；无法确认时不得宣称完成。"
+    ]
+  },
+  "experience": {
+    "enabled": false,
+    "maxResults": 1,
+    "minScore": 80
+  },
+  "logging": {
+    "includeCodeLocation": false,
+    "promptPreview": false,
+    "observationPreview": false
+  }
+}

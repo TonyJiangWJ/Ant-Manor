@@ -41,6 +41,14 @@ let Index = {
           link: '/advance/common'
         },
         {
+          title: 'AI 服务配置',
+          link: '/advance/ai'
+        },
+        {
+          title: 'Agent 配置',
+          link: '/advance/agent'
+        },
+        {
           title: '新村助力及大小号配置',
           link: '/village/share'
         },

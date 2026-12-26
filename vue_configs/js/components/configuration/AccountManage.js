@@ -128,7 +128,7 @@ const AccountManager = {
     },
   },
   template: `
-  <div>
+  <div data-config-anchor="cfg-accounts-page">
     <van-cell-group>
       <van-cell title="当前主账号" :value="configs.main_account" >
       </van-cell>
@@ -154,7 +154,7 @@ const AccountManager = {
     <tip-block>配置每个账号的昵称和对应的分享链接，运行‘蚂蚁新村大小号助力.js’后将按顺序自动给其他账号进行助力，例如配置了三个账号A助力BC,B助力AC,C助力AB。各个账号助力完成后将自动完成加速产豆中的通用任务，全部执行完毕后将切换回主账号</tip-block>
     <tip-block>打开蚂蚁新村，加速产币中选择邀请好友助力，弹窗中左滑复制链接链接即可获取永久助力链接，可以直接使用https开头的链接，也可以在浏览器中获取schemeUrl。
     推荐手动解析一下schemeUrl，避免调用系统浏览器打开http链接失败。schemeUrl参考：alipays://platformapi/startapp?appId=68687809&backgroundColor=...</tip-block>
-    <van-radio-group v-model="configs.main_account">
+    <van-radio-group data-config-anchor="cfg-accounts-list" v-model="configs.main_account">
       <van-cell-group>
         <div style="overflow:scroll;padding:1rem;background:#f1f1f1;">
           <van-swipe-cell v-for="(accountInfo,idx) in configs.accounts" :key="accountInfo.account" stop-propagation>
@@ -180,7 +180,7 @@ const AccountManager = {
     <tip-block>配置家庭投喂所使用的账号，家庭投喂每天消耗4*3=12个美食，一个账号可以使用的美食可能不够，可以切换到小号进行家庭投喂。</tip-block>
     <tip-block>对相应文件设置每日定时任务</tip-block>
     <tip-block>unit/家庭投喂-使用小号投喂.js</tip-block>
-    <van-radio-group v-model="configs.family_feed_account">
+    <van-radio-group data-config-anchor="cfg-accounts-family-feed" v-model="configs.family_feed_account">
       <van-cell-group>
         <div style="overflow:scroll;padding:1rem;background:#f1f1f1;">
           <van-swipe-cell v-for="(accountInfo,idx) in configs.accounts" :key="accountInfo.account" stop-propagation>
@@ -196,7 +196,7 @@ const AccountManager = {
     <tip-block>家庭签到，如果小号没有实名认证，无法加入家庭，也就是无需进行家庭签到，需要在下面勾选一下，避免浪费时间。</tip-block>
     <tip-block>对相应文件设置每日定时任务</tip-block>
     <tip-block>unit/大小号循环家庭签到.js</tip-block>
-    <van-checkbox-group v-model="configs.no_family_accounts">
+    <van-checkbox-group data-config-anchor="cfg-accounts-no-family" v-model="configs.no_family_accounts">
       <van-cell-group>
         <div style="overflow:scroll;padding:1rem;background:#f1f1f1;">
           <van-swipe-cell v-for="(accountInfo,idx) in configs.accounts" :key="accountInfo.account" stop-propagation>

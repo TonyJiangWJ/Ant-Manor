@@ -1,0 +1,104 @@
+{
+  "taskId": "manual_goal",
+  "name": "用户手动输入目标",
+  "enabled": true,
+  "taskFamily": "manual_goal",
+  "goal": "由用户在独立助手中输入本次目标，选择并点击开始后才执行。",
+  "runtime": {
+    "mode": "hybrid",
+    "maxRounds": 12,
+    "maxNoProgressRounds": 3
+  },
+  "tools": [
+    "state.observe",
+    "action.tap",
+    "action.swipe",
+    "action.back",
+    "action.sleep"
+  ],
+  "observe": {
+    "includeOcr": true,
+    "includeAccessibility": true,
+    "includeVision": false
+  },
+  "perception": {
+    "mode": "local_first",
+    "primary": "local",
+    "fallback": "none"
+  },
+  "stages": [
+    {
+      "id": "manual_goal",
+      "allowedTools": [
+        "state.observe",
+        "action.tap",
+        "action.swipe",
+        "action.back",
+        "action.sleep"
+      ],
+      "expectedPageTypes": [
+        "unknown",
+        "content_page",
+        "task_list",
+        "reward_ready",
+        "popup",
+        "third_party",
+        "all_done"
+      ],
+      "expectedEffects": {
+        "anyOf": [
+          {
+            "type": "pageTypeChanged"
+          },
+          {
+            "type": "completionMatched"
+          }
+        ]
+      }
+    }
+  ],
+  "guardrails": {
+    "maxRounds": 12,
+    "maxRecoveryAttempts": 2,
+    "maxSameActionRepeats": 2,
+    "maxSameCoordinateRepeats": 2,
+    "maxConsecutiveNoTask": 3,
+    "forbidden": [
+      "支付",
+      "转账",
+      "购买",
+      "删除",
+      "密码",
+      "验证码",
+      "授权登录"
+    ]
+  },
+  "completion": {
+    "successWhen": [
+      "用户目标已完成且有页面证据"
+    ],
+    "failWhen": [
+      "达到最大轮数",
+      "恢复次数超限",
+      "需要敏感操作或用户接管"
+    ]
+  },
+  "prompts": {
+    "workflow": [
+      "继承通用基础模板的工具授权与风险边界，只执行用户本次明确目标。",
+      "先观察再操作，只使用当前阶段授权工具，动作后验证页面变化。",
+      "涉及支付、购买、账号登录、验证、隐私或删除时停止并请求用户手动处理。",
+      "没有可验证完成证据时不得报告成功；重复无进展应结束。"
+    ]
+  },
+  "experience": {
+    "enabled": false,
+    "maxResults": 1,
+    "minScore": 80
+  },
+  "logging": {
+    "includeCodeLocation": false,
+    "promptPreview": false,
+    "observationPreview": false
+  }
+}

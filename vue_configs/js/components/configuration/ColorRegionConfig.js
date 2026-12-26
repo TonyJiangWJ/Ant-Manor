@@ -79,13 +79,13 @@
       immediate: true
     }
   },
-  template: `<div>
+  template: `<div data-config-anchor="cfg-color-region-page">
     <van-divider content-position="left">
       校验区域配置
       <van-button style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="showRealVisual">实时查看区域</van-button>
     </van-divider>
     <tip-block>刘海屏或者挖孔屏悬浮窗显示位置和实际目测位置不同，需要施加一个偏移量，一般是负值，脚本运行时会自动设置，非异形屏请自行修改为0</tip-block>
-    <switch-cell title="下次执行时重新识别" v-model="configs.auto_set_bang_offset" />
+    <switch-cell data-config-anchor="cfg-color-region-auto_set_bang_offset" title="下次执行时重新识别" v-model="configs.auto_set_bang_offset" />
     <number-field v-if="!configs.auto_set_bang_offset" v-model="configs.bang_offset" label="偏移量" label-width="12em" />
     <van-cell center title="偏移量" v-else>
       <span>下次执行时重新识别</span>

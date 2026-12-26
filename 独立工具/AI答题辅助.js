@@ -19,9 +19,6 @@ config.not_lingering_float_window = true
 config.sea_ball_region = config.sea_ball_region || [cvt(860), cvt(1350), cvt(140), cvt(160)]
 logInfo('======加入任务队列，并关闭重复运行的脚本=======')
 runningQueueDispatcher.addRunningTask()
-let ai_type = config.ai_type || 'kimi'
-let kimi_api_key = config.kimi_api_key
-let chatgml_api_key = config.chatgml_api_key
 // 注册自动移除运行中任务
 commonFunctions.registerOnEngineRemoved(function () {
   config.resetBrightness && config.resetBrightness()
@@ -86,44 +83,20 @@ let btns = [
     text: 'AI答题',
     onClick: function () {
       logFloaty.pushLog('请手动打开答题界面再执行，否则无法识别答案')
-      let key = ai_type === 'kimi' ? kimi_api_key : chatgml_api_key
-      if (!key) {
-        logFloaty.pushLog('推荐去KIMI开放平台申请API Key并在可视化配置中进行配置')
-        logFloaty.pushLog('否则免费接口这个智障AI经常性答错')
+      let answerResult = AiUtil.getQuestionInfo()
+      if (answerResult && answerResult.target) {
+        automator.click(answerResult.target.x, answerResult.target.y)
+      } else {
+        logFloaty.pushWarningLog('识别失败，请检查统一 AI 配置或手动答题')
       }
-      AiUtil.getQuestionInfo(ai_type, key)
     }
   },
   {
-    id: 'change_ai',
-    text: '切换AI',
+    id: 'ai_config',
+    text: 'AI配置说明',
     onClick: function () {
-      let options = ["YQCloud", "kimi", "chatgml"]
-      let idx = dialogs.singleChoice("请选择AI类型", options, options.indexOf(ai_type))
-      toast("选择了: " + options[idx])
-      ai_type = options[idx]
-    },
-  },
-  {
-    id: 'input_key',
-    text: '输入API Key',
-    onClick: function () {
-      if (['kimi', 'chatgml'].indexOf(ai_type) === -1) {
-        logFloaty.pushLog('默认类型无需API')
-        return
-      }
-      let key = ai_type === 'kimi' ? kimi_api_key : chatgml_api_key
-      let input = rawInput("请输入" + ai_type + " API Key", key);
-      if (input) {
-        if (ai_type === 'kimi') {
-          kimi_api_key = input
-        } else if (ai_type === 'chatgml') {
-          chatgml_api_key = input
-        }
-        logFloaty.pushLog('已保存 ' + ai_type + ' API Key')
-      } else {
-        logFloaty.pushErrorLog('未输入有效值')
-      }
+      logFloaty.pushLog('请在可视化配置的统一 AI 服务配置中设置地址、模型和凭据')
+      logFloaty.pushLog('配置保存后下次答题自动读取，无需重新启动本工具')
     }
   },
   {
