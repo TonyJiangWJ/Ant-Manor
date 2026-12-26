@@ -1135,18 +1135,10 @@ function VillageRunner () {
 
 function answerQuestion () {
   LogFloaty.pushLog('查找答题')
-  let ai_type = config.ai_type || 'kimi'
-  let kimi_api_key = config.kimi_api_key
-  let chatgml_api_key = config.chatgml_api_key
   sleep(1000)
   widgetUtils.widgetWaiting('题目来源.*')
   sleep(1000)
-  let key = ai_type === 'kimi' ? kimi_api_key : chatgml_api_key
-  if (!key) {
-    LogFloaty.pushLog('推荐去KIMI开放平台申请API Key并在可视化配置中进行配置')
-    LogFloaty.pushLog('否则免费接口这个智障AI经常性答错')
-  }
-  let result = AiUtil.getQuestionInfo(ai_type, key)
+  let result = AiUtil.getQuestionInfo()
   if (result) {
     LogFloaty.pushLog('答案解释：' + result.describe)
     LogFloaty.pushLog('答案坐标：' + JSON.stringify(result.target))

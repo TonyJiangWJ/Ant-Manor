@@ -14,6 +14,10 @@ let automator = singletonRequire('Automator')
 let LogFloaty = singletonRequire('LogFloaty')
 let FloatyInstance = singletonRequire('FloatyUtil')
 let NotificationHelper = singletonRequire('Notification')
+let cookCollectStorageFactory = singletonRequire('StorageFactory')
+let COOK_COLLECT_DAILY_FAIL = 'COOK_COLLECT_DAILY_FAIL'
+let COOK_COLLECT_MAX_DAILY_FAIL = 3
+cookCollectStorageFactory.initFactoryByKey(COOK_COLLECT_DAILY_FAIL, { count: 0 })
 FloatyInstance.enableLog()
 let { logInfo, errorInfo, warnInfo, debugInfo, infoLog, debugForDev, clearLogFile, flushAllLogs } = singletonRequire('LogUtils')
 if (!localOcrUtil.enabled) {
@@ -49,7 +53,8 @@ unlocker.exec()
 commonFunctions.showCommonDialogAndWait('蚂蚁庄园自动领食材')
 commonFunctions.listenDelayStart()
 commonFunctions.requestScreenCaptureOrRestart(true)
-NotificationHelper.cancelNotice(config.notificationId * 10 + 6)
+let cookCollectNoticeId = config.notificationId * 10 + 6
+NotificationHelper.cancelNotice(cookCollectNoticeId)
 // 执行领取饲料
 let failToExecute = true
 try {
@@ -58,8 +63,20 @@ try {
   LogFloaty.pushErrorLog('脚本执行异常' + e)
 }
 if (failToExecute) {
-  LogFloaty.pushErrorLog('当前执行失败，设置五分钟后重试')
-  commonFunctions.setUpAutoStart(5)
+  let failCount = increaseDailyFailCount()
+  if (failCount >= COOK_COLLECT_MAX_DAILY_FAIL) {
+    LogFloaty.pushErrorLog('做饭领食材今日已连续失败' + failCount + '次，达到上限(' + COOK_COLLECT_MAX_DAILY_FAIL + '次)，放弃自动重试')
+    NotificationHelper.createNotification(
+      '做饭领食材失败' + failCount + '次，已放弃重试',
+      '今日做饭领食材已连续失败' + failCount + '次，已放弃自动重试，请手动检查或执行',
+      cookCollectNoticeId
+    )
+  } else {
+    LogFloaty.pushErrorLog('当前执行失败（今日第' + failCount + '/' + COOK_COLLECT_MAX_DAILY_FAIL + '次），设置五分钟后重试')
+    commonFunctions.setUpAutoStart(5)
+  }
+} else {
+  resetDailyFailCount()
 }
 // setInterval(() => {}, 4000)
 commonFunctions.minimize()
@@ -72,6 +89,20 @@ if (config.auto_lock === true && unlocker.needRelock() === true) {
 runningQueueDispatcher.removeRunningTask(true)
 
 exit()
+
+function increaseDailyFailCount () {
+  let failStorage = cookCollectStorageFactory.getValueByKey(COOK_COLLECT_DAILY_FAIL)
+  let nextCount = (failStorage && failStorage.count ? failStorage.count : 0) + 1
+  cookCollectStorageFactory.updateValueByKey(COOK_COLLECT_DAILY_FAIL, { count: nextCount })
+  return nextCount
+}
+
+function resetDailyFailCount () {
+  let failStorage = cookCollectStorageFactory.getValueByKey(COOK_COLLECT_DAILY_FAIL)
+  if (failStorage && failStorage.count > 0) {
+    cookCollectStorageFactory.updateValueByKey(COOK_COLLECT_DAILY_FAIL, { count: 0 })
+  }
+}
 
 
 function exec () {
@@ -171,7 +202,7 @@ function doCookAndCollect () {
     NotificationHelper.createNotification('每日食材领取失败，请手动执行', '今日'
       + (!dailySuccess ? '[每日食材]' : '')
       + (!farmSuccess ? '[农场施肥食材]' : '') + '领取失败，请手动执行',
-      config.notificationId * 10 + 6)
+      cookCollectNoticeId)
   }
   if (collectWithOcr('爱心食材店')) {
     failToExecute = false

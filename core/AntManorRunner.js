@@ -3,7 +3,7 @@ let { config } = require('../config.js')(runtime, this)
 let singletonRequire = require('../lib/SingletonRequirer.js')(runtime, this)
 
 let _runningQueueDispatcher = singletonRequire('RunningQueueDispatcher')
-let _commonFunctions = singletonRequire('CommonFunction')
+let manorDefaultCommon = singletonRequire('CommonFunction')
 let alipayUnlocker = singletonRequire('AlipayUnlocker')
 let widgetUtils = singletonRequire('WidgetUtils')
 let WarningFloaty = singletonRequire('WarningFloaty')
@@ -14,7 +14,7 @@ let yoloTrainHelper = singletonRequire('YoloTrainHelper')
 let YoloDetection = singletonRequire('YoloDetectionUtil')
 let NotificationHelper = singletonRequire('Notification')
 _FloatyInstance.enableLog()
-let fodderCollector = require('./FodderCollector.js')
+let manorDefaultCollector = require('./FodderCollector.js')
 let BaiduOcrUtil = require('../lib/BaiduOcrUtil.js')
 let localOcr = require('../lib/LocalOcrUtil.js')
 let formatDate = require('../lib/DateUtil.js')
@@ -28,7 +28,7 @@ let contentDefine = {
     friend_home: '进入好友小鸡页面',
   }
 }
-const CONTENT = contentDefine[config.content_type || 'hard']
+let manorContent = contentDefine[config.content_type || 'hard']
 function getRegionCenter (region) {
   debugInfo(['转换region位置:{}', JSON.stringify(region)])
   return {
@@ -36,7 +36,10 @@ function getRegionCenter (region) {
     y: region[1] + parseInt(region[3] / 2)
   }
 }
-function AntManorRunner () {
+function AntManorRunner (chickenCommon, chickenCollector, chickenBeforeRestart) {
+  let _commonFunctions = chickenCommon || manorDefaultCommon
+  let fodderCollector = chickenCollector || manorDefaultCollector
+  let beforeRestart = chickenBeforeRestart || function () {}
   const _this = this
   this.isKeepAlive = false
 
@@ -169,6 +172,7 @@ function AntManorRunner () {
   }
 
   this.killAndRestart = function () {
+    beforeRestart()
     _commonFunctions.killCurrentApp()
     _commonFunctions.setUpAutoStart(1)
     if (config.auto_lock === true && unlocker.needRelock() === true) {
@@ -198,21 +202,50 @@ function AntManorRunner () {
     }
     this.closeDialogIfExist()
     if (findColor) {
-      this.setFloatyInfo(null, CONTENT.personal_home + '成功')
+      this.setFloatyInfo(null, manorContent.personal_home + '成功')
       return true
     } else {
       this.setFloatyInfo(null, '检测失败，尝试OCR识别')
       if (this.checkByOcr([0, 0, config.device_width * 0.2, config.device_height / 2], '捐蛋反馈|开心飞起|小鸡日记|AI传话')) {
-        this.setFloatyInfo(null, CONTENT.personal_home + '成功')
+        this.setFloatyInfo(null, manorContent.personal_home + '成功')
         return true
       }
       this.setFloatyTextColor('#ff0000')
-      this.setFloatyInfo(getRegionCenter(config.CHECK_APP_REGION), CONTENT.personal_home + '失败，检测超时 ' + (keepAlive ? '等待脚本执行后续判断' : ''))
+      this.setFloatyInfo(getRegionCenter(config.CHECK_APP_REGION), manorContent.personal_home + '失败，检测超时 ' + (keepAlive ? '等待脚本执行后续判断' : ''))
       if (!keepAlive) {
         this.killAndRestart()
       }
     }
     return false
+  }
+
+  this.isInAntManorPage = function () {
+    return idMatches('.*textView_title').text('蚂蚁庄园').exists() ||
+      idMatches('.*antfarm_tiny_(wrapper|canvas)').exists()
+  }
+
+  this.ensureOwnHome = function (keepAlive) {
+    let hasOverlay = function () {
+      if (fodderCollector && typeof fodderCollector.hasPopupOverlay === 'function') {
+        return fodderCollector.hasPopupOverlay(300)
+      }
+      return descMatches('.*关闭饲料任务弹窗.*').exists() || textMatches('饲料袋.*满.*').exists()
+    }
+    for (let attempt = 0; attempt < 3 && hasOverlay(); attempt++) {
+      this.pushLog('检测到弹窗未关闭，尝试返回回到小鸡首页[' + (attempt + 1) + '/3]')
+      if (fodderCollector && typeof fodderCollector.closeFoodCollection === 'function') {
+        fodderCollector.closeFoodCollection()
+      } else {
+        back()
+      }
+      sleep(800)
+    }
+    if (this.isInAntManorPage() && !hasOverlay() && this.waitForOwn(true)) {
+      return true
+    }
+    this.pushErrorLog('未能确认处于小鸡首页，尝试通过schema重新打开')
+    warnInfo(['未能确认处于小鸡首页，尝试通过schema重新打开'])
+    return this.launchApp(true, keepAlive)
   }
 
   this.closeDialogIfExist = function () {
@@ -246,6 +279,8 @@ function AntManorRunner () {
       yoloTrainHelper.saveImage(_commonFunctions.captureScreen(), '关闭弹窗', 'close_icon')
       WarningFloaty.addRectangle('关闭按钮', widgetUtils.boundsToRegion(closeBtn.bounds()))
       closeBtn.click()
+      sleep(500)
+      return
     }
     this.closeDialogIfExistByYolo()
   }
@@ -278,15 +313,15 @@ function AntManorRunner () {
     if (!findColor) {
       findColor = this.waitFor(config.CHECK_FRIENDS_COLOR, config.CHECK_FRIENDS_REGION, null, '好友界面')
       if (findColor) {
-        this.setFloatyInfo(null, CONTENT.friend_home + '成功')
+        this.setFloatyInfo(null, manorContent.friend_home + '成功')
         return true
       } else {
         if (this.checkByOcr([0, 0, config.device_width * 0.2, config.device_height / 2], '给Ta留言')) {
-          this.setFloatyInfo(null, CONTENT.friend_home + '成功')
+          this.setFloatyInfo(null, manorContent.friend_home + '成功')
           return true
         }
         if (this.checkByOcr([0, config.device_height * 0.3, config.device_width, config.device_height * 0.5], '召回')) {
-          this.setFloatyInfo(null, CONTENT.friend_home + '成功')
+          this.setFloatyInfo(null, manorContent.friend_home + '成功')
           yoloTrainHelper.saveImage(_commonFunctions.captureScreen(), '召回识别失败', 'friend_home_bringback_failed')
           return true
         }
@@ -297,7 +332,7 @@ function AntManorRunner () {
       this.pushErrorLog('进入好友界面失败 需要重启脚本')
       yoloTrainHelper.saveImage(img, '进入好友界面失败', 'friend_home_failed')
       this.setFloatyTextColor('#ff0000')
-      this.setFloatyInfo(null, CONTENT.friend_home + '失败，检测超时')
+      this.setFloatyInfo(null, manorContent.friend_home + '失败，检测超时')
       this.killAndRestart()
     } else {
       yoloTrainHelper.saveImage(img, '进入好友界面成功', 'friend_home_success')
@@ -426,6 +461,14 @@ function AntManorRunner () {
   }
 
   this.checkAndBringBack = function () {
+    // adapter for new ui
+    let bringBackAndFeed = widgetUtils.widgetGetOne('找小鸡并喂食', 2000)
+    if (bringBackAndFeed) {
+      this.pushLog('有快捷找小鸡并喂食按钮，点击')
+      automator.clickCenter(bringBackAndFeed)
+      sleep(2000)
+      return
+    }
     this.pushLog('小鸡外出 去好友家将它带回')
     this.waitForFriends()
     WarningFloaty.clearAll()
@@ -513,10 +556,19 @@ function AntManorRunner () {
   }
 
   this.checkIfChikenOut = function () {
-    let outBtn = widgetUtils.widgetGetOne('找小鸡', 2000)
+    let outBtn = widgetUtils.widgetGetOne('.*(找小鸡|确认).*', 2000)
     if (outBtn) {
       yoloTrainHelper.saveImage(_commonFunctions.captureScreen(), '小鸡外出了', 'chick_out')
       automator.clickCenter(outBtn)
+      if (outBtn.text() == '确认') {
+        sleep(1000)
+        let feedBtn = this.yoloCheck('喂饭按钮', { confidence: 0.7, labelRegex: 'feed_btn' })
+        if (feedBtn) {
+          click(feedBtn.x, feedBtn.y)
+          sleep(1000)
+          return this.checkIfChikenOut()
+        }
+      }
       this.checkAndBringBack()
       return true
     }
@@ -660,10 +712,7 @@ function AntManorRunner () {
       _commonFunctions.updateSleepTime(20, false, ocrRestTime)
       // 喂鸡后领取饲料
       fodderCollector.exec()
-      if (!this.waitForOwn(true)) {
-        this.pushErrorLog('打开小鸡页面失败，重新打开')
-        this.launchApp(true)
-      }
+      this.ensureOwnHome()
     } else if (ocrRestTime > -1) {
       // 大概情况就是上一次执行喂食后加速卡用完了 导致OCR识别失败 以上机制懒得修改了 先这么适配
       let feedPassedTime = _commonFunctions.getFeedPassedTime()
@@ -906,6 +955,77 @@ function AntManorRunner () {
       this.setFloatyInfo(null, "没有屎可以捡")
       yoloTrainHelper.saveImage(_commonFunctions.checkCaptureScreenPermission(), '没有屎可以捡', 'pick_shit')
     }
+  }
+
+  this.recognizeFoodCountByOcr = function () {
+    if (!localOcr.enabled) {
+      debugInfo(['本地OCR未启用，跳过识别剩余饲料'])
+      return -1
+    }
+    let screenW = config.device_width || device.width || 1080
+    let screenH = config.device_height || device.height || 2340
+    let region = [
+      Math.floor(screenW * 0.60),
+      Math.floor(screenH * 0.86),
+      Math.floor(screenW * 0.40),
+      Math.floor(screenH * 0.14)
+    ]
+    if (YoloDetection.enabled) {
+      let feedBtn = this.yoloCheck('喂饭按钮', { confidence: 0.7, labelRegex: 'feed_btn' })
+      if (feedBtn) {
+        let left = Math.max(0, Math.floor(feedBtn.x - feedBtn.width * 0.85))
+        let top = Math.max(0, Math.floor(feedBtn.y - feedBtn.height * 0.6))
+        let width = Math.min(screenW - left, Math.ceil(feedBtn.width * 1.7))
+        let height = Math.min(screenH - top, Math.ceil(feedBtn.height * 1.4))
+        region = [left, top, width, height]
+      }
+    }
+    let screen = null
+    try {
+      if (typeof LogFloaty.hide === 'function') {
+        LogFloaty.hide()
+      }
+      if (_FloatyInstance && typeof _FloatyInstance.hide === 'function') {
+        _FloatyInstance.hide()
+      }
+      sleep(150)
+      screen = _commonFunctions.checkCaptureScreenPermission()
+      if (!screen) {
+        return -1
+      }
+      let matchedText = ''
+      let results = localOcr.recognizeWithBounds(screen, region, /\d+\s*g/i)
+      if (results && results.length > 0) {
+        for (let i = 0; i < results.length; i++) {
+          let label = String(results[i].label || results[i].text || '')
+          if (/\d+\s*g/i.test(label)) {
+            matchedText = label
+            break
+          }
+        }
+      }
+      if (!matchedText) {
+        matchedText = String(localOcr.recognize(screen, region) || '')
+      }
+      debugInfo(['识别右下角剩余饲料区域: {} 文本: {}', JSON.stringify(region), matchedText])
+      let m = /(\d+)\s*g/i.exec(matchedText.replace(/\s+/g, ''))
+      if (m) {
+        let count = parseInt(m[1], 10)
+        if (!isNaN(count) && count >= 0) {
+          return count
+        }
+      }
+    } catch (e) {
+      warnInfo(['识别剩余饲料异常: {}', e])
+    } finally {
+      if (typeof LogFloaty.show === 'function') {
+        LogFloaty.show()
+      }
+      if (_FloatyInstance && typeof _FloatyInstance.show === 'function') {
+        _FloatyInstance.show()
+      }
+    }
+    return -1
   }
 
   this.recognizeCountdownByOcr = function () {
@@ -1206,6 +1326,7 @@ function AntManorRunner () {
     if (_commonFunctions.checkDailyFirst()) {
       fodderCollector.exec()
       _commonFunctions.setTodayFeeded()
+      this.ensureOwnHome()
     }
     sleep(1000)
     this.checkAndFeed()
@@ -1540,6 +1661,9 @@ function AntManorRunner () {
 }
 
 module.exports = new AntManorRunner()
+module.exports.createForChicken = function (common, collector, beforeRestart) {
+  return new AntManorRunner(common, collector, beforeRestart)
+}
 
 
 function openAlipayMultiLogin (reopen) {
