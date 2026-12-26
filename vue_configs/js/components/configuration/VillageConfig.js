@@ -44,7 +44,7 @@
     },
   },
   template: `
-  <div style="margin-top: 1rem;">
+  <div data-config-anchor="cfg-village-booth-black-list" style="margin-top: 1rem;">
     <div>
       <van-divider content-position="left">
         摆摊黑名单设置 不邀请他来摆摊
@@ -172,14 +172,14 @@ const VillageConfig = {
     $nativeApi.request('queryTargetTimedTaskInfo', { path: '/unit/蚂蚁新村自动摆摊.js' }).then(r => this.timedUnit = r)
   },
   template: `
-  <div>
+  <div data-config-anchor="cfg-village-page">
     <van-divider content-position="left">
       新村区域配置
       <van-button style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="showRealVisual">实时查看区域</van-button>
     </van-divider>
     <tip-block style="margin: 0.5rem">区域输入框左滑可以通过滑块输入数值，也可以通过取色工具获取目标区域信息：<van-button style="margin-left: 0.4rem" plain hairline type="primary" size="mini" @click="openGrayDetector">打开取色工具</van-button></tip-block>
     <tip-block><van-button plain hairline type="primary" size="mini" style="margin-right: 0.3rem;" @click="executeVillage">执行</van-button>unit/蚂蚁新村自动摆摊.js{{timedUnit|displayTime}}</tip-block>
-    <base64-image-viewer title="校验是否进入新村界面" v-model="configs.checking_mail_box"/>
+    <base64-image-viewer data-config-anchor="cfg-village-checking_mail_box" title="校验是否进入新村界面" v-model="configs.checking_mail_box"/>
     <number-field v-model="configs.village_reward_click_x" label-width="10rem" label="收取金币横坐标位置" placeholder="请输入横坐标位置" />
     <number-field v-model="configs.village_reward_click_y" label-width="10rem" label="收取金币纵坐标位置" placeholder="请输入纵坐标位置" />
     <base64-image-viewer title="摆摊赚币" v-model="configs.my_booth"/>

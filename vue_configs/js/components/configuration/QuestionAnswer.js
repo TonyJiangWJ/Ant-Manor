@@ -168,6 +168,7 @@ const QuestionAnswer = {
   },
   template: `
     <div>
+      <van-cell title="AI 答题服务配置" label="答题渠道已统一，请在此配置独立凭据" is-link @click="$router.push('/advance/ai')" />
       <div v-if="!loading && !noAccessPerm" style="padding: 2rem 2rem 0 2rem;font-size: 0.5rem;">来源：{{contentFrom}}</div>
       <div v-for="(issue,idx) in queryResult" :key="issue.title" style="padding: 2rem;">
         <question-preview :title="issue.title" :content="issue.body" :create-time="issue.created_at" :html-url="issue.html_url"/>

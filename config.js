@@ -8,6 +8,8 @@
 require('./lib/Runtimes.js')(global)
 // 执行配置
 var default_config = {
+  ai_request_config: require('./lib/AIRequestConfig.js').getDefaults(),
+  agent_settings: require('./lib/agent/Settings.js').resolve(),
   // 默认开启yolo识别
   detect_by_yolo: true,
   is_alipay_locked: false,
@@ -19,6 +21,8 @@ var default_config = {
   employ_friend_chick: false,
   // 小号喂鸡时是否不驱赶野鸡
   dont_kick_thief_sub_account: false,
+  // 小号喂鸡时剩余饲料达到该阈值（g）则跳过领饲料，0 表示始终领饲料
+  sub_account_skip_fodder_threshold: 800,
   // 是否强制校验野鸡
   force_check_thief: true,
   // 是否记录鸡蛋进度
@@ -180,7 +184,10 @@ let CONFIG_STORAGE_NAME = 'chick_config_version'
 let PROJECT_NAME = '蚂蚁庄园'
 
 // 公共扩展
-let config = require('./config_ex.js')(default_config, { CONFIG_STORAGE_NAME, PROJECT_NAME })
+let config = require('./config_ex.js')(default_config, {
+  CONFIG_STORAGE_NAME, PROJECT_NAME,
+  securityFields: ['ai_request_config', 'agent_settings']
+})
 config.exportIfNeeded(module, null)
 
 // yolo_save_list 覆盖storageConfig中的值
@@ -227,13 +234,14 @@ let default_fodder_config = {
   feed_package_full: '饲料袋.*满.*|知道了',
   ai_type: 'kimi',// kimi、chatgml or empty
   kimi_api_key: '',
-  chatgml_api_key: '',
+  chatglm_api_key: '',
   disable_if_achievement_done: true,
-  fodder_task_list: '信用卡账单|百度地图|快手|淘宝视频|淘金币小镇|今日头条极速版|淘宝特价版|闲鱼|菜鸟|支付宝运动|助农专场|淘宝芭芭农场',
+  fodder_task_list: '看看你的钱|休闲小游戏|账单|信用卡|家庭|数字公仔|全员装修|支付有礼|芝麻|商家积分|生活号看看|信用卡账单|花呗|淘金币|百度地图|淘宝视频|淘宝特价版|闲鱼|菜鸟|支付宝运动|助农专场|淘宝芭芭农场|淘宝签到|专场|饿了么农场|快手|逛一逛得90克饲料|点击试玩|救灾|地震|外卖红包|IP抽抽乐',
+  fodder_task_id_list: 'FAMILY_VIEW_TASK|baiduditu|CAINIAOGUOGUO|SQM2023jifen|TAOBAO_tab2gzy|xyhd|TAOTEapp|KUAISHOU|ShanGoupinpai|IPchouchoule|202612GSDZ|llrw_',
 }
 default_config.fodder_config = default_fodder_config
 config.fodder_config = config.convertDefaultData(default_fodder_config, CONFIG_STORAGE_NAME + '_fodder')
 config.ai_type = config.fodder_config.ai_type
 config.kimi_api_key = config.fodder_config.kimi_api_key
-config.chatgml_api_key = config.fodder_config.chatgml_api_key
-config.code_version = 'v1.3.7.4'
+config.chatglm_api_key = config.fodder_config.chatglm_api_key
+config.code_version = 'v1.4.0'

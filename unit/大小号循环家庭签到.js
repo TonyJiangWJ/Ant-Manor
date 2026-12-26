@@ -1,7 +1,7 @@
 
 let { config } = require('../config.js')(runtime, this)
 let singletonRequire = require('../lib/SingletonRequirer.js')(runtime, this)
-let { changeAccount, ensureMainAccount } = require('../lib/AlipayAccountManage.js')
+let { tryChangeAccount, tryEnsureMainAccount } = require('../lib/FamilyAccountSwitcher.js')
 let logUtils = singletonRequire('LogUtils')
 let floatyInstance = singletonRequire('FloatyUtil')
 let commonFunctions = singletonRequire('CommonFunction')
@@ -15,6 +15,7 @@ let LogFloaty = singletonRequire('LogFloaty')
 let storageFactory = singletonRequire('StorageFactory')
 let { logInfo, errorInfo, warnInfo, debugInfo, infoLog } = singletonRequire('LogUtils')
 
+let NotificationHelper = singletonRequire('Notification')
 let localOcr = require('../lib/LocalOcrUtil.js')
 let DAILY_TASK_DONE = "DAILY_TASK_DONE"
 storageFactory.initFactoryByKey(DAILY_TASK_DONE, { executed: {} })
@@ -26,7 +27,7 @@ let accounts = config.accounts.filter((accountInfo, idx) => {
   }
   return true
 })
-if (accounts.length == 0) {
+if (accounts.length == 0 && !storageFactory.getValueByKey(DAILY_TASK_DONE).mainAccountRestorePending) {
   warnInfo(['今日所有账号都已经执行完毕，无需再次执行，如果需要强制执行 请运行 unit/大小号循环家庭签到-清除记录.js 消除记录后再次执行'])
   exit()
 }
@@ -73,7 +74,8 @@ commonFunctions.backHomeIfInVideoPackage()
 require('../lib/WebsocketCaptureHijack.js')()
 
 let currentRunningAccount = ''
-
+let failedAccounts = []
+let mainAccountRestoreFailed = false
 // 每五分钟延迟一下任务 避免任务执行太慢被抢占
 threads.start(function () {
   while (config.isRunning) {
@@ -85,74 +87,129 @@ threads.start(function () {
   }
 })
 
-if (config.accounts && config.accounts.length > 1) {
+if ((config.accounts && config.accounts.length > 1) ||
+    storageFactory.getValueByKey(DAILY_TASK_DONE).mainAccountRestorePending) {
 
-  // 循环执行签到任务
-  config.accounts.forEach((accountInfo, idx) => {
-    let { account } = accountInfo
-    if (storageFactory.getValueByKey(DAILY_TASK_DONE).executed[account]) {
-      LogFloaty.pushLog('账号' + account + '已执行，跳过')
-      return
-    }
-    if ((config.no_family_accounts||[]).indexOf(account) > -1) {
-      LogFloaty.pushLog('账号' + account + '未加入家庭，跳过')
-      return
-    }
-
-    currentRunningAccount = account
-    LogFloaty.pushLog('准备切换账号为：' + account)
-    sleep(1000)
-    changeAccount(account)
-    LogFloaty.pushLog('切换完毕')
-    sleep(500)
-    LogFloaty.pushLog('开始执行签到')
-    try {
-      // 打开首页
-      if (!FamilySignRunner.enterFamily(config.main_account == account)) {
-        errorInfo(['{} 进入家庭失败', account])
-        commonFunctions.minimize(config.package_name)
-        sleep(1000)
-        if (!FamilySignRunner.enterFamily(config.main_account == account)) {
-          LogFloaty.pushErrorLog('进入家庭界面失败，退出执行')
-          return
-        }
+  try {
+    // 循环执行签到任务
+    config.accounts.forEach((accountInfo, idx) => {
+      let { account } = accountInfo
+      if (storageFactory.getValueByKey(DAILY_TASK_DONE).executed[account]) {
+        LogFloaty.pushLog('账号' + account + '已执行，跳过')
         return
       }
+      if ((config.no_family_accounts||[]).indexOf(account) > -1) {
+        LogFloaty.pushLog('账号' + account + '未加入家庭，跳过')
+        return
+      }
+
+      currentRunningAccount = account
+      LogFloaty.pushLog('准备切换账号为：' + account)
       sleep(1000)
-      if (FamilySignRunner.haveNotBeenEnteredAnyFamily()) {
-        return
-      }
-      FamilySignRunner.execSign()
-      FamilySignRunner.openDrawer()
-      if (FamilySignRunner.donateEgg()) {
-        LogFloaty.pushLog('执行了捐蛋 需要重新进入家庭')
-        // 打开首页
-        if (!FamilySignRunner.enterFamily(true)) {
-          errorInfo(['{} 进入家庭失败', account])
+      try {
+        setMainAccountRestorePending(true)
+        if (!tryChangeAccount(account, config.main_account == account)) {
+          recordAccountFailure(account, '切号失败')
+          LogFloaty.pushErrorLog('未确认目标账号，跳过本账号')
           return
         }
+        LogFloaty.pushLog('切换完毕')
+        sleep(500)
+        LogFloaty.pushLog('开始执行签到')
+        // 打开首页
+        if (!FamilySignRunner.enterFamily(config.main_account == account)) {
+          errorInfo(['{} 进入家庭失败', account])
+          commonFunctions.minimize(config.package_name)
+          sleep(1000)
+          if (!FamilySignRunner.enterFamily(config.main_account == account)) {
+            if (FamilySignRunner.haveNotBeenEnteredAnyFamily()) {
+              return
+            }
+            LogFloaty.pushErrorLog('进入家庭界面失败，退出执行')
+            recordAccountFailure(account, '进入家庭失败')
+            return
+          }
+        }
+        FamilySignRunner.execSign()
+        FamilySignRunner.ensureDrawerOpened()
+        if (FamilySignRunner.donateEgg()) {
+          LogFloaty.pushLog('执行了捐蛋 需要重新进入家庭')
+          // 打开首页
+          if (!FamilySignRunner.enterFamily(true)) {
+            errorInfo(['{} 进入家庭失败', account])
+            recordAccountFailure(account, '捐蛋后重进家庭失败')
+            return
+          }
+        }
+        FamilySignRunner.ensureDrawerOpened()
+        FamilySignRunner.donateSport()
+        FamilySignRunner.ensureDrawerOpened()
+        FamilySignRunner.browseTakeoutRedPacket()
+        // todo 如果有失败的 不要设置为已完成
+        FamilySignRunner.ensureDrawerOpened()
+        if (FamilySignRunner.checkSuccess()) {
+          setExecuted()
+        } else {
+          LogFloaty.pushErrorLog('有任务执行失败，请检查')
+          recordAccountFailure(account, '任务未完成')
+        }
+        LogFloaty.pushLog('切换下一个账号')
+        sleep(500)
+      } catch (e) {
+        recordAccountFailure(account, '执行异常')
+        logUtils.errorInfo('执行异常：' + e)
+        LogFloaty.pushLog('领取异常 进行下一个')
       }
-      FamilySignRunner.openDrawer()
-      FamilySignRunner.donateSport()
-      // todo 如果有失败的 不要设置为已完成
-      setExecuted()
-      LogFloaty.pushLog('切换下一个账号')
+    })
+  } finally {
+    try {
+      LogFloaty.pushLog('全部账号签到完毕切换回主账号')
+      sleep(1000)
+      setMainAccountRestorePending(true)
+      if (tryEnsureMainAccount()) {
+        setMainAccountRestorePending(false)
+      } else {
+        mainAccountRestoreFailed = true
+        LogFloaty.pushErrorLog('恢复主账号失败，请手动确认')
+      }
       sleep(500)
     } catch (e) {
-      logUtils.errorInfo('执行异常：' + e)
-      LogFloaty.pushLog('领取异常 进行下一个')
+      mainAccountRestoreFailed = true
+      logUtils.errorInfo('恢复主账号异常：' + e)
     }
-  })
-  LogFloaty.pushLog('全部账号签到完毕切换回主账号')
-  sleep(1000)
-  ensureMainAccount()
-  sleep(500)
+  }
 } else {
   logUtils.errorInfo(['当前未配置多账号或账号只有一个，不进行切换'], true)
 }
 commonFunctions.minimize()
+
+NotificationHelper.cancelNotice('manor:family_sign')
+if (failedAccounts.length > 0 || mainAccountRestoreFailed) {
+  let noticeTitle = failedAccounts.length > 0
+    ? '家庭签到失败(' + failedAccounts.length + '个账号)'
+    : '家庭签到恢复主账号失败'
+  let noticeContent = failedAccounts.length > 0
+    ? failedAccounts.join('、') + (mainAccountRestoreFailed ? '；主账号恢复失败' : '')
+    : '主账号恢复失败，请手动确认'
+  NotificationHelper.createNotification(noticeTitle, noticeContent, 'manor:family_sign')
+  commonFunctions.setUpAutoStart(5)
+}
 exit()
 
+
+function recordAccountFailure (account, reason) {
+  let entry = account + '(' + reason + ')'
+  if (failedAccounts.indexOf(entry) === -1) {
+    failedAccounts.push(entry)
+  }
+}
+
+
+function setMainAccountRestorePending (pending) {
+  let currentStorage = storageFactory.getValueByKey(DAILY_TASK_DONE)
+  currentStorage.mainAccountRestorePending = pending
+  storageFactory.updateValueByKey(DAILY_TASK_DONE, currentStorage)
+}
 
 function setExecuted () {
   let currentStorage = storageFactory.getValueByKey(DAILY_TASK_DONE)

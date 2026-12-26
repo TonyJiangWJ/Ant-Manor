@@ -22,6 +22,8 @@
         employ_friend_chick: false,
         // 小号喂鸡时是否不驱赶野鸡
         dont_kick_thief_sub_account: false,
+        // 小号喂鸡时跳过领饲料的剩余饲料阈值（g），0 表示始终领饲料
+        sub_account_skip_fodder_threshold: 800,
         // 是否强制校验野鸡
         force_check_thief: true,
         // 是否记录鸡蛋进度
@@ -54,8 +56,8 @@
       }
     }
   },
-  template: `<div>
-    <switch-cell title="是否使用加速卡" v-model="configs.useSpeedCard" />
+  template: `<div data-config-anchor="cfg-execute-page">
+    <switch-cell data-config-anchor="cfg-execute-usespeedcard" title="是否使用加速卡" v-model="configs.useSpeedCard" />
     <switch-cell title="是否捡屎" v-model="configs.pick_shit" />
     <tip-block>不驱赶野鸡只推荐在开启YOLO识别后开启，开启后将在喂鸡后直接OCR识别倒计时来设置定时任务，不再20分钟后开始轮询。建议直接使用亲情卡拉两只不玩的小鸡过来吃。</tip-block>
     <switch-cell title="是否不驱赶野鸡" v-model="configs.dont_kick_thief" />
@@ -65,6 +67,10 @@
     </template>
     <switch-cell v-if="!configs.dont_kick_thief" title="是否在YOLO识别失败后尝试强制驱赶野鸡" v-model="configs.force_check_thief" />
     <switch-cell title="小号喂鸡时是否不驱赶野鸡" v-model="configs.dont_kick_thief_sub_account" />
+    <tip-block>小号喂鸡进入庄园后，先识别右下角剩余饲料克数；若达到该阈值（默认800g）则跳过领饲料直接喂鸡，设为0表示每次都领饲料。</tip-block>
+    <number-field v-model="configs.sub_account_skip_fodder_threshold" label="小号跳过领饲料阈值" label-width="10em" placeholder="请输入剩余饲料阈值">
+      <template #right-icon><span>g</span></template>
+    </number-field>
     <tip-block>记录鸡蛋进度依赖于PaddleOCR，mlkit可能无法准确识别信息，主要用于数据分析使用，可以不开启。</tip-block>
     <switch-cell title="是否记录鸡蛋进度" v-model="configs.persist_egg_progress" />
     <tip-block>当前OCR的机制是 如果已安装mlkitOcr插件则自动使用mlkit，未安装则尝试PaddleOCR（需要修改版AutoJS支持），AutoJS不支持则使用百度在线OCR，百度OCR有次数限制仅获取倒计时使用百度OCR，蚂蚁新村将无法使用</tip-block>

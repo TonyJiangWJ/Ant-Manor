@@ -19,9 +19,10 @@ activity.getWindow().setStatusBarColor(android.R.color.white)
 activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)
 // ---修改状态栏颜色 end--
 
-let { config } = require('./config.js')(runtime, global)
+let { config, default_config, storage_name } = require('./config.js')(runtime, global)
 let singletonRequire = require('./lib/SingletonRequirer.js')(runtime, global)
 let FileUtils = singletonRequire('FileUtils')
+let ProcessShare = singletonRequire('ProcessShare')
 
 config.hasRootPermission = files.exists("/sbin/su") || files.exists("/system/xbin/su") || files.exists("/system/bin/su")
 if (config.device_width < 10 || config.device_height < 10) {
@@ -37,6 +38,9 @@ ui.layout(
 )
 let mainScriptPath = FileUtils.getRealMainScriptPath(true)
 let indexFilePath = "file://" + mainScriptPath + "/vue_configs/index.html"
+if (config.parseExecArgv().aiServiceConfig === true) {
+  indexFilePath += '#/config/ai-service'
+}
 let loadingFilePath = "file://" + mainScriptPath + "/vue_configs/loading.html"
 let errorFilePath = "file://" + mainScriptPath + "/vue_configs/error.html"
 
@@ -80,6 +84,24 @@ params.width = config.device_width;
 ui.loadingWebview.setLayoutParams(params);
 let bridgeHandlerBuilder = require('./lib/BridgeHandler.js')
 let loadSuccess = false
+let androidBackSerial = 0
+let androidBackRequests = {}
+
+function claimAndroidBack (data, callbackId) {
+  // claim 与超时在 UI 线程竞争同一请求，只有先取得所有权的一方执行。
+  ui.run(function () {
+    let request = data && androidBackRequests[data.requestId]
+    let accepted = !!request && data.deadline === request.deadline && new Date().getTime() < request.deadline
+    if (accepted) {
+      delete androidBackRequests[data.requestId]
+      clearTimeout(request.timer)
+    }
+    postMessageToWebView({ callbackId: callbackId, data: {
+      requestId: data && data.requestId, accepted: accepted
+    } })
+    if (accepted && data.handled !== true) handleOriginalBackPressed()
+  })
+}
 /**/
 postMessageToWebView = prepareWebView(ui.webview, {
   // 内部跳转的地址
@@ -88,7 +110,11 @@ postMessageToWebView = prepareWebView(ui.webview, {
   mainScriptPath: mainScriptPath,
   indexFilePath: indexFilePath,
   // 延迟注册
-  bridgeHandler: () => bridgeHandlerBuilder(postMessageToWebView),
+  bridgeHandler: () => {
+    let handlers = bridgeHandlerBuilder(postMessageToWebView)
+    handlers.claimAndroidBack = claimAndroidBack
+    return handlers
+  },
   onPageFinished: () => {
     log('页面加载完毕')
     registerSensors()
@@ -121,23 +147,119 @@ setTimeout(function () {
 
 // ---------------------
 
-let timeout = null
-ui.emitter.on('back_pressed', (e) => {
-  if (ui.webview.canGoBack()) {
-    ui.webview.goBack()
-    e.consumed = true
+let _configShareSubscriber = null
+let _configActivityDestroyed = false
+
+function _stopConfigShareSubscriber () {
+  _configActivityDestroyed = true
+  if (_configShareSubscriber) {
+    try {
+      if (typeof _configShareSubscriber.stop === 'function') {
+        _configShareSubscriber.stop()
+      } else if (typeof _configShareSubscriber.cancel === 'function') {
+        _configShareSubscriber.cancel()
+      } else if (typeof _configShareSubscriber.close === 'function') {
+        _configShareSubscriber.close()
+      }
+    } catch (e) {}
+    _configShareSubscriber = null
+  }
+}
+
+function _startConfigShareSubscriber () {
+  if (_configShareSubscriber || _configActivityDestroyed) {
     return
   }
-  // toastLog('触发了返回')
+  try {
+    _configShareSubscriber = ProcessShare
+      .setBufferSize(2048 * 1024)
+      .loop()
+      .setInterval(500)
+      .subscribe(function (rawMsg) {
+        if (_configActivityDestroyed || !loadSuccess) {
+          return
+        }
+        try {
+          let payload = rawMsg ? JSON.parse(rawMsg) : null
+          if (!payload || !payload.fodder_config) {
+            return
+          }
+          let latestList
+          if (typeof payload.fodder_task_id_list === 'string') {
+            latestList = payload.fodder_task_id_list
+            if (config.fodder_config) {
+              config.fodder_config.fodder_task_id_list = latestList
+            }
+          } else {
+            if (default_config && default_config.fodder_config && typeof config.convertDefaultData === 'function') {
+              config.fodder_config = config.convertDefaultData(default_config.fodder_config, storage_name + '_fodder')
+            }
+            latestList = (config.fodder_config && typeof config.fodder_config.fodder_task_id_list !== 'undefined')
+              ? config.fodder_config.fodder_task_id_list
+              : ''
+          }
+          ui.run(function () {
+            if (_configActivityDestroyed || !loadSuccess) {
+              return
+            }
+            postMessageToWebView({
+              functionName: 'onExternalConfigChanged',
+              data: { fodder_task_id_list: latestList }
+            })
+          })
+        } catch (e) {
+          console.verbose('处理外部配置变更消息失败: ' + e)
+        }
+      }, -1, '.configShare')
+  } catch (e) {
+    console.verbose('启动配置变更订阅失败: ' + e)
+  }
+}
+
+_startConfigShareSubscriber()
+
+ui.emitter.on('resume', () => {
+  if (loadSuccess) {
+    postMessageToWebView({ functionName: 'onConfigActivityResume', data: {} })
+  }
+})
+
+events.on('exit', () => {
+  _stopConfigShareSubscriber()
+})
+
+let timeout = null
+function handleOriginalBackPressed () {
+  // 配置路由由 H5 消费；不回退 WebView hash 历史，避免在首页复活 AI。
+  // H5 无响应时只保留双击退出，不猜测其路由及未保存草稿。
   if (timeout == null || timeout < new Date().getTime()) {
-    e.consumed = true
     toastLog('再按一次退出')
     // 一秒内再按一次
     timeout = new Date().getTime() + 1000
   } else {
+    _stopConfigShareSubscriber()
     sensors.unregisterAll()
     toastLog('再见~')
+    activity.finish()
   }
+}
+
+ui.emitter.on('back_pressed', (e) => {
+  e.consumed = true
+  let requestId = ++androidBackSerial
+  let request = { deadline: new Date().getTime() + 300 }
+  androidBackRequests[requestId] = request
+  request.timer = setTimeout(() => {
+    ui.run(function () {
+      if (androidBackRequests[requestId] !== request) return
+      delete androidBackRequests[requestId]
+      handleOriginalBackPressed()
+    })
+  }, 300)
+  // evaluateJavascript 返回值不代表所有权；H5 必须取得 claim 回执才产生副作用。
+  postMessageToWebView({ functionName: 'onAndroidBack', data: {
+    requestId: requestId, deadline: request.deadline
+  } })
 })
 
 let gravitySensor = null
