@@ -5,6 +5,7 @@ let runningQueueDispatcher = singletonRequire('RunningQueueDispatcher')
 // 代理图片资源回收
 let resourceMonitor = require('../lib/ResourceMonitor.js')(runtime, this)
 let familySinger = require('../core/FamilySignRunner.js')
+let familyFeedFlow = require('../core/FamilyFeedFlow.js')
 let unlocker = require('../lib/Unlock.js')
 let localOcrUtil = require('../lib/LocalOcrUtil.js')
 let OpenCvUtil = require('../lib/OpenCvUtil.js')
@@ -58,52 +59,15 @@ require('../lib/WebsocketCaptureHijack.js')()
 // 执行领取饲料
 let failToExecute = true
 try {
-  if (familySinger.enterFamily()) {
-    familySinger.execSign()
-    familySinger.openDrawer()
-    familySinger.feedFamily()
-    familySinger.openDrawer()
-    familySinger.feedOne()
-    familySinger.openDrawer()
-    familySinger.assignDuties()
-    if (familySinger.openDrawer()) {
-      let nextFeedTime = widgetUtils.widgetGetOne('\\d+点后 可来请客', 1000)
-      if (nextFeedTime) {
-        let label = nextFeedTime.text() || nextFeedTime.desc()
-        let checkResult = /(\d+)点.*/.exec(label)
-        if (checkResult) {
-          let remainTime = (parseInt(checkResult[1]) - new Date().getHours()) * 60 + 1
-          let timestamp = new Date().getTime() + remainTime * 60 * 1000
-          commonFunctions.setUpAutoStart(remainTime)
-          NotificationHelper.createNotification('投喂完毕，等待下一次投喂', '下一次投喂时间：' + remainTime + '分钟后：' + dateFormat(new Date(timestamp)))
-        }
-      } else {
-        let checkSuccess = false
-        let targetTitle = widgetUtils.widgetGetOne('请家人吃一顿美食.*')
-        if (targetTitle) {
-          try {
-            let nextButton = targetTitle.parent().child(targetTitle.indexInParent() + 1)
-            if (nextButton.text() == '明天再来') {
-              NotificationHelper.createNotification('蚂蚁庄园今日投喂完毕', '蚂蚁庄园家庭投喂完毕，明天再来')
-              checkSuccess = true
-            } else {
-              warnInfo('当前按钮文本：' + nextButton.text() + ' 不匹配 明天再来')
-            }
-          } catch (e) {
-            errorInfo(['检查 明天再来 失败:' + e])
-          }
-        }
-        if (!checkSuccess) {
-          NotificationHelper.createNotification('蚂蚁庄园今日投喂执行异常', '蚂蚁庄园家庭投喂失败，十分钟后再试')
-          commonFunctions.setUpAutoStart(10)
-        }
-      }
-    } else {
-      NotificationHelper.createNotification('蚂蚁庄园今日投喂执行异常', '蚂蚁庄园家庭投喂失败，十分钟后再试')
-      commonFunctions.setUpAutoStart(10)
-    }
-    failToExecute = false
-  }
+  failToExecute = !familyFeedFlow({
+    familySinger: familySinger,
+    widgetUtils: widgetUtils,
+    NotificationHelper: NotificationHelper,
+    dateFormat: dateFormat,
+    warnInfo: warnInfo,
+    errorInfo: errorInfo,
+    scheduleBusiness: function (minutes) { commonFunctions.setUpAutoStart(minutes) }
+  })
 } catch (e) {
   LogFloaty.pushErrorLog('脚本执行异常' + e)
 }

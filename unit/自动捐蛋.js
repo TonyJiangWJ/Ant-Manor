@@ -14,6 +14,7 @@ let { logInfo, errorInfo, warnInfo, debugInfo, infoLog, debugForDev, clearLogFil
 let resourceMonitor = require('../lib/ResourceMonitor.js')(runtime, this)
 
 let manorRunner = require('../core/AntManorRunner.js')
+let standaloneEggDonation = require('../lib/EggDonation.js')
 let unlocker = require('../lib/Unlock.js')
 
 logInfo('======加入任务队列，并关闭重复运行的脚本=======')
@@ -98,27 +99,8 @@ function doDonateEgg () {
     displayFloaty(donateEgg, '去捐蛋')
     automator.clickCenter(donateEgg)
     sleep(3000)
-    donateEgg = findByWidgetAndRecheckByOcr('立即捐蛋')
-    if (donateEgg) {
-      displayFloaty(donateEgg, '立即捐蛋')
-      automator.clickCenter(donateEgg)
-      sleep(1000)
-      widgetUtils.widgetWaiting('捐爱心蛋')
-      sleep(1000)
-      let regex = /当前还有(\d+).*可捐/
-      let remainEggs = widgetUtils.widgetGetOne(regex)
-      if (remainEggs) {
-        let remains = regex.exec(remainEggs.text())
-        infoLog(['当前还剩蛋蛋个数：{}', remains[1]])
-      }
-      donateEgg = findByWidgetAndRecheckByOcr('立即捐蛋')
-      if (donateEgg) {
-        displayFloaty(donateEgg, '立即捐蛋')
-        automator.clickCenter(donateEgg)
-        sleep(1000)
-        return true
-      }
-    }
+    return standaloneEggDonation(widgetUtils, automator, findByWidgetAndRecheckByOcr,
+      message => logInfo(message), () => errorInfo('未找到立即捐蛋 可能没有捐蛋次数'))
   }
   return false
 }
@@ -135,7 +117,7 @@ function checkOcrText (regex, target) {
     let text = localOcr.recognize(screen, [bounds.left, bounds.top, bounds.width(), bounds.height()])
     if (text) {
       text = text.replace(/\n/g, '')
-      return new RegExp(regex).test(regex)
+      return new RegExp(regex).test(text)
     }
   }
   return !localOcr.enabled
@@ -143,12 +125,10 @@ function checkOcrText (regex, target) {
 
 function findByWidgetAndRecheckByOcr (findText) {
   let target = widgetUtils.widgetGetOne(findText)
-  let tryTimes = 3
-  if (target) {
-    while (tryTimes-- > 0 && !checkOcrText(findText, target)) {
-      target = widgetUtils.widgetGetOne(findText)
-      sleep(500)
-    }
+  let recheckTimes = 3
+  while (target && recheckTimes-- > 0 && !checkOcrText(findText, target)) {
+    target = widgetUtils.widgetGetOne(findText)
+    sleep(500)
   }
   return target
 }
